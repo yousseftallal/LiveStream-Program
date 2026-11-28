@@ -22,11 +22,16 @@ use App\Http\Controllers\Admin\StartupAdvertisementController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WithdrawalController;
 use App\Http\Controllers\Admin\WithdrawalMethodController;
+use App\Http\Controllers\PublicStorageController;
 use App\Http\Middleware\SetAdminLocale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
+
+Route::get('storage/{path}', PublicStorageController::class)
+    ->where('path', '.*')
+    ->name('storage.public');
 
 Route::prefix('admin')->name('admin.')->middleware(SetAdminLocale::class)->group(function (): void {
     Route::post('language', function (Request $request) {

@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Route public storage through Laravel so its CORS allowlist is applied.
+    RewriteRule ^storage/ index.php [L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
