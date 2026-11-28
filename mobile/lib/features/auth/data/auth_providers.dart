@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/session_storage.dart';
 import 'app_user.dart';
 import 'auth_repository.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) {
-  final api = ApiClient(const FlutterSecureStorage());
+  final api = ApiClient(SessionStorage());
   ref.onDispose(api.dio.close);
   return api;
 });

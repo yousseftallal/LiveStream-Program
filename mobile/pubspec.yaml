@@ -36,6 +36,7 @@ dependencies:
   go_router: ^18.1.4
   dio: ^5.11.1
   flutter_secure_storage: ^11.2.0
+  web: ^1.1.2
   image_picker: ^1.2.4
   video_player: ^2.14.1
 
