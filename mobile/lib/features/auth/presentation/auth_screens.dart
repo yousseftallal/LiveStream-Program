@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/auth_providers.dart';
 import '../../home/home_providers.dart';
@@ -620,6 +621,49 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     'KW': 'الكويت 🇰🇼',
   };
 
+  String _registrationErrorMessage(Object error) {
+    if (error is! ApiException || error.errors.isEmpty) {
+      return error.toString();
+    }
+
+    const fieldLabels = <String, String>{
+      'username': 'اسم المستخدم',
+      'display_name': 'اللقب',
+      'email': 'البريد الإلكتروني',
+      'password': 'كلمة المرور',
+      'birth_date': 'تاريخ الميلاد',
+      'country_code': 'الدولة',
+      'gender': 'النوع',
+    };
+    final messages = <String>[];
+    for (final entry in error.errors.entries) {
+      final raw = entry.value is List
+          ? (entry.value as List).map((value) => value.toString()).join(' ')
+          : entry.value.toString();
+      final normalized = raw.toLowerCase();
+      final message = switch (entry.key) {
+        'username' when normalized.contains('taken') =>
+          'اسم المستخدم مستخدم بالفعل، اختر اسمًا آخر.',
+        'username' =>
+          'استخدم 3 إلى 32 حرفًا أو رقمًا أو _ أو - في اسم المستخدم.',
+        'email' when normalized.contains('taken') =>
+          'البريد الإلكتروني مستخدم بالفعل.',
+        'email' => 'أدخل بريدًا إلكترونيًا صحيحًا وغير مستخدم.',
+        'password' when normalized.contains('confirmed') =>
+          'تأكيد كلمة المرور غير مطابق.',
+        'password' => 'استخدم 10 أحرف على الأقل، مع حرف كبير وحرف صغير ورقم.',
+        'display_name' => 'اللقب مطلوب ويجب ألا يتجاوز 80 حرفًا.',
+        'birth_date' => 'اختر تاريخ ميلاد صحيحًا وليس في المستقبل.',
+        'country_code' => 'اختر دولة صحيحة.',
+        'gender' => 'اختر النوع.',
+        _ => '$raw (${fieldLabels[entry.key] ?? entry.key})',
+      };
+      messages.add(message);
+    }
+
+    return 'راجع البيانات التالية:\n• ${messages.join('\n• ')}';
+  }
+
   @override
   void dispose() {
     _username.dispose();
@@ -736,10 +780,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             const SizedBox(height: 11),
                             _field(
                               _password,
-                              'كلمة المرور (10 أحرف على الأقل)',
+                              'كلمة المرور (10 أحرف، كبير وصغير ورقم)',
                               Icons.lock_outline_rounded,
                               secret: true,
                               min: 10,
+                              passwordPolicy: true,
                             ),
                             const SizedBox(height: 11),
                             _field(
@@ -751,7 +796,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                             if (auth.hasError) ...[
                               const SizedBox(height: 12),
-                              _InlineError(message: auth.error.toString()),
+                              _InlineError(
+                                message: _registrationErrorMessage(auth.error!),
+                              ),
                             ],
                             const SizedBox(height: 18),
                             FilledButton(
@@ -899,6 +946,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     int min = 1,
     TextInputType? keyboard,
     TextEditingController? matches,
+    bool passwordPolicy = false,
   }) => TextFormField(
     controller: controller,
     obscureText: secret,
@@ -906,7 +954,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
     validator: (value) {
       final text = value ?? '';
-      if (text.trim().length < min) return 'أدخل $label';
+      if (passwordPolicy) {
+        if (text.length < min) return 'كلمة المرور يجب ألا تقل عن 10 أحرف';
+        if (!RegExp(r'[a-z]').hasMatch(text) ||
+            !RegExp(r'[A-Z]').hasMatch(text) ||
+            !RegExp(r'[0-9]').hasMatch(text)) {
+          return 'أضف حرفًا كبيرًا وحرفًا صغيرًا ورقمًا إلى كلمة المرور';
+        }
+      } else if (text.trim().length < min) {
+        return 'أدخل $label';
+      }
       if (matches != null && text != matches.text) {
         return 'كلمتا المرور غير متطابقتين';
       }
