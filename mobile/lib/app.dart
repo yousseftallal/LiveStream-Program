@@ -30,8 +30,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path == '/login' ||
           path == '/register' ||
           path == '/forgot-password';
-      if (auth.isLoading) return path == '/' ? null : '/';
-      if (auth.hasError) return path == '/' ? null : '/';
+      // Keep public auth screens mounted while login or registration is in
+      // flight so their progress and API errors stay visible. Protected routes
+      // still return to the splash screen during session restoration.
+      if (auth.isLoading && !public) return '/';
+      if (auth.hasError && !public) return '/';
       final signedIn = auth.asData?.value != null;
       if (!signedIn && !public) return '/login';
       if (signedIn &&
