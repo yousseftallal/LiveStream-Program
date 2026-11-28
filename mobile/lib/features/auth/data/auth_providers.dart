@@ -46,6 +46,11 @@ class AuthController extends AsyncNotifier<AppSession?> {
     );
   }
 
+  Future<void> clearSavedSession() async {
+    await ref.read(authRepositoryProvider).api.clearToken();
+    state = const AsyncData(null);
+  }
+
   Future<void> register({
     required String username,
     required String displayName,

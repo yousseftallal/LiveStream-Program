@@ -131,7 +131,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                           ),
                           const SizedBox(height: 10),
                           const Text(
-                            'تعذر التحقق من الجلسة. افحص اتصال الخادم وحاول مجددًا.',
+                            'تعذر استعادة جلسة الدخول من الخادم. افحص الاتصال أو سجّل الدخول من جديد.',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.white),
                           ),
@@ -140,6 +140,21 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                             onPressed: () =>
                                 ref.invalidate(authControllerProvider),
                             child: const Text('إعادة المحاولة'),
+                          ),
+                          const SizedBox(height: 6),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await ref
+                                  .read(authControllerProvider.notifier)
+                                  .clearSavedSession();
+                              if (!context.mounted) return;
+                              context.go('/login');
+                            },
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.login_rounded),
+                            label: const Text('تسجيل الدخول من جديد'),
                           ),
                         ],
                       )
