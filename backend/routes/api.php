@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\FriendController;
 use App\Http\Controllers\Api\V1\GiftController;
 use App\Http\Controllers\Api\V1\GroupRoomController;
+use App\Http\Controllers\Api\V1\HomeBannerController;
 use App\Http\Controllers\Api\V1\HostController;
 use App\Http\Controllers\Api\V1\LiveRoomController;
 use App\Http\Controllers\Api\V1\NotificationController;
@@ -36,6 +37,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('payments/webhook', [PaymentController::class, 'webhook'])->middleware('throttle:api-write')->name('payments.webhook');
     Route::get('gifts', [GiftController::class, 'index'])->name('gifts.index');
     Route::get('startup-advertisement', [StartupAdvertisementController::class, 'show'])->name('startup-advertisement.show');
+    Route::get('home-banners', [HomeBannerController::class, 'index'])->name('home-banners.index');
     Route::get('payments/packages', [PaymentController::class, 'packages'])->name('payments.packages');
     Route::get('live/rooms', [LiveRoomController::class, 'index'])->name('live.index');
     Route::get('videos/{postId}/media/{mediaId}/playback', [ShortVideoController::class, 'playback'])

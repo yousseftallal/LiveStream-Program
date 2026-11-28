@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\GiftController;
 use App\Http\Controllers\Admin\GroupRoomController;
+use App\Http\Controllers\Admin\HomeBannerController;
 use App\Http\Controllers\Admin\HostApplicationController;
 use App\Http\Controllers\Admin\LiveRoomController;
 use App\Http\Controllers\Admin\NotificationController;
@@ -82,6 +83,9 @@ Route::prefix('admin')->name('admin.')->middleware(SetAdminLocale::class)->group
         Route::get('startup-advertisements', [StartupAdvertisementController::class, 'index'])->middleware('admin.permission:settings.manage')->name('startup-advertisements.index');
         Route::post('startup-advertisements', [StartupAdvertisementController::class, 'store'])->middleware(['admin.permission:settings.manage', 'throttle:admin-write'])->name('startup-advertisements.store');
         Route::patch('startup-advertisements/{advertisementId}', [StartupAdvertisementController::class, 'update'])->middleware(['admin.permission:settings.manage', 'throttle:admin-write'])->name('startup-advertisements.update');
+        Route::get('home-banners', [HomeBannerController::class, 'index'])->middleware('admin.permission:settings.manage')->name('home-banners.index');
+        Route::post('home-banners', [HomeBannerController::class, 'store'])->middleware(['admin.permission:settings.manage', 'throttle:admin-write'])->name('home-banners.store');
+        Route::patch('home-banners/{bannerId}', [HomeBannerController::class, 'update'])->whereNumber('bannerId')->middleware(['admin.permission:settings.manage', 'throttle:admin-write'])->name('home-banners.update');
         Route::post('gift-categories', [GiftController::class, 'storeCategory'])->middleware('admin.permission:settings.manage')->name('gift-categories.store');
         Route::patch('gift-categories/{categoryId}', [GiftController::class, 'updateCategory'])->middleware('admin.permission:settings.manage')->name('gift-categories.update');
         Route::post('gift-animations', [GiftController::class, 'storeAnimation'])->middleware('admin.permission:settings.manage')->name('gift-animations.store');

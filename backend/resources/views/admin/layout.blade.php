@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Dashboard' }} · {{ config('app.name') }}</title>
-    <link rel="stylesheet" href="{{ asset('admin.css') }}?v=admin-icons-20261128">
-    @if(app()->getLocale() === 'ar')<link rel="stylesheet" href="{{ asset('admin-rtl.css') }}?v=admin-icons-20261128">@endif
+    <link rel="stylesheet" href="{{ asset('admin.css') }}?v=admin-home-banners-20261128">
+    @if(app()->getLocale() === 'ar')<link rel="stylesheet" href="{{ asset('admin-rtl.css') }}?v=admin-home-banners-20261128">@endif
 </head>
 <body>
 @php($admin = auth('admin')->user())
@@ -29,6 +29,7 @@
             @if($admin->hasPermission('users.read'))<a class="nav-link {{ request()->routeIs('admin.hosts.*') ? 'active' : '' }}" href="{{ route('admin.hosts.index') }}">@include('admin.partials.icon', ['name' => 'hosts'])Host applications</a>@endif
             @if($admin->hasPermission('settings.manage'))<a class="nav-link {{ request()->routeIs('admin.agencies.*') ? 'active' : '' }}" href="{{ route('admin.agencies.index') }}">@include('admin.partials.icon', ['name' => 'agencies'])Agencies</a>@endif
             @if($admin->hasPermission('settings.manage'))<a class="nav-link {{ request()->routeIs('admin.startup-advertisements.*') ? 'active' : '' }}" href="{{ route('admin.startup-advertisements.index') }}">@include('admin.partials.icon', ['name' => 'startup-advertisements'])Startup ads</a>@endif
+            @if($admin->hasPermission('settings.manage'))<a class="nav-link {{ request()->routeIs('admin.home-banners.*') ? 'active' : '' }}" href="{{ route('admin.home-banners.index') }}">@include('admin.partials.icon', ['name' => 'home-banners'])Home banners</a>@endif
             @if($admin->hasPermission('moderation.reports.review'))<a class="nav-link {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}" href="{{ route('admin.reports.index') }}">@include('admin.partials.icon', ['name' => 'reports'])Reports</a>@endif
             @if($admin->hasPermission('moderation.reports.review'))<a class="nav-link {{ request()->routeIs('admin.videos.*') ? 'active' : '' }}" href="{{ route('admin.videos.index') }}">@include('admin.partials.icon', ['name' => 'videos'])Short videos</a>@endif
             @if($admin->hasPermission('settings.manage'))<a class="nav-link {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}" href="{{ route('admin.settings.index') }}">@include('admin.partials.icon', ['name' => 'settings'])System settings</a>@endif
@@ -57,6 +58,6 @@ document.addEventListener('submit', (event) => {
     if (form && !window.confirm(form.dataset.confirm)) event.preventDefault();
 });
 </script>
-@if(app()->getLocale() === 'ar')<script src="{{ asset('admin-ar.js') }}" defer></script>@endif
+@if(app()->getLocale() === 'ar')<script src="{{ asset('admin-ar.js') }}?v=admin-home-banners-20261128" defer></script>@endif
 </body>
 </html>

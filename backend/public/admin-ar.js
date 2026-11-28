@@ -1,5 +1,10 @@
 (() => {
     const phrases = {
+        'Home banners':'بنرات الصفحة الرئيسية', 'Home page banners':'إعلانات الصفحة الرئيسية', 'Home screen':'الشاشة الرئيسية',
+        'Upload home banners':'رفع إعلانات الصفحة الرئيسية', 'Each selected image becomes its own slide. JPG, PNG, or WebP; up to 10 MB per image and 12 images per upload.':'كل صورة تختارها تصبح إعلانًا مستقلًا. يدعم JPG وPNG وWebP حتى 10 ميغابايت للصورة و12 صورة في المرة.',
+        'Shared title (optional)':'عنوان موحد (اختياري)', 'Banner images':'صور الإعلانات', 'Save banners':'حفظ الإعلانات', 'Uploaded home banners':'إعلانات الصفحة الرئيسية المرفوعة',
+        'The app shows published images in display order and refreshes the carousel every 3 seconds.':'يعرض التطبيق الصور المنشورة حسب الترتيب، ويتحرك شريط الإعلانات كل 3 ثوانٍ.',
+        'No home banners yet. Upload one or more images above.':'لا توجد إعلانات للصفحة الرئيسية. ارفع صورة واحدة أو أكثر من الأعلى.',
         'Live Platform':'منصة البث المباشر', 'ADMIN OPERATIONS':'إدارة المنصة', 'OPERATIONS CONSOLE':'لوحة تشغيل المنصة',
         'Welcome back':'مرحبًا بعودتك', 'Sign in with your separate administrator account':'سجّل الدخول بحساب الإدارة المخصص',
         'Username or administrator email':'اسم المستخدم أو بريد المدير', 'Password':'كلمة المرور', 'Sign in securely':'تسجيل الدخول بأمان',

@@ -28,6 +28,8 @@
             <path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-3h4v3"/>
         @elseif($name === 'startup-advertisements')
             <path d="M3 10v4l13 5V5L3 10ZM16 9a3 3 0 0 1 0 6M6 15l1.5 5h3L9 16M19 8l2-2M19 16l2 2"/>
+        @elseif($name === 'home-banners')
+            <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 3.5 3 2.5-2 5 5"/>
         @elseif($name === 'reports')
             <path d="M5 21V4M5 5c5-3 8 3 14 0v10c-6 3-9-3-14 0"/>
         @elseif($name === 'videos')

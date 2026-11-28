@@ -359,22 +359,134 @@ class _FeatureCard extends StatelessWidget {
   );
 }
 
-class _PromotionBanner extends StatelessWidget {
+class _PromotionBanner extends ConsumerStatefulWidget {
   const _PromotionBanner();
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(16),
-    child: AspectRatio(
-      aspectRatio: 3.58,
-      child: Image.asset(
-        'assets/discovery_banner.png',
-        fit: BoxFit.cover,
-        alignment: Alignment.center,
-        semanticLabel: 'إعلان حفلة الهدايا المحظوظة',
+  ConsumerState<_PromotionBanner> createState() => _PromotionBannerState();
+}
+
+class _PromotionBannerState extends ConsumerState<_PromotionBanner> {
+  final PageController _pageController = PageController();
+  Timer? _rotationTimer;
+  int _bannerCount = 0;
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _rotationTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (_bannerCount < 2 || !_pageController.hasClients) return;
+      final currentPage = _pageController.page?.round() ?? _currentIndex;
+      _pageController.animateToPage(
+        (currentPage + 1) % _bannerCount,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _rotationTimer?.cancel();
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final banners = ref.watch(homeBannersProvider).asData?.value ?? const [];
+    _bannerCount = banners.length;
+    if (banners.isEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: AspectRatio(
+          aspectRatio: 3.58,
+          child: Image.asset(
+            'assets/discovery_banner.png',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            semanticLabel: 'إعلان حفلة الهدايا المحظوظة',
+          ),
+        ),
+      );
+    }
+
+    if (_currentIndex >= banners.length) _currentIndex = 0;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: 3.58,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: banners.length,
+                onPageChanged: (index) {
+                  if (mounted) setState(() => _currentIndex = index);
+                },
+                itemBuilder: (context, index) {
+                  final banner = banners[index];
+                  final imageUrl = banner['image_url']?.toString() ?? '';
+                  final title = banner['title']?.toString() ?? 'إعلان';
+
+                  return Semantics(
+                    image: true,
+                    label: title,
+                    child: Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const ColoredBox(
+                            color: Color(0xFFECEAF3),
+                            child: Center(
+                              child: Icon(
+                                Icons.image_not_supported_outlined,
+                                color: Color(0xFF88839A),
+                                size: 28,
+                              ),
+                            ),
+                          ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (banners.length > 1)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 7,
+                child: IgnorePointer(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var index = 0; index < banners.length; index++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          width: index == _currentIndex ? 13 : 5,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(
+                              alpha: index == _currentIndex ? 1 : .65,
+                            ),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _RoomCard extends StatelessWidget {
@@ -510,98 +622,106 @@ class _LiveButton extends StatefulWidget {
 }
 
 class _LiveButtonState extends State<_LiveButton> {
-  Timer? _labelTimer;
-  bool _showLive = true;
-  bool? _reduceMotion;
+  static const _labelPhases = <String?>[null, 'LIVE', null, 'PARTY'];
+
+  Timer? _cycleTimer;
+  bool _hovered = false;
+  int _phase = 0;
 
   @override
   void initState() {
     super.initState();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (_reduceMotion == reduceMotion) return;
-    _reduceMotion = reduceMotion;
-    _labelTimer?.cancel();
-    if (!reduceMotion) {
-      _labelTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-        if (mounted) setState(() => _showLive = !_showLive);
-      });
-    } else {
-      _showLive = true;
-    }
+    _cycleTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) setState(() => _phase = (_phase + 1) % _labelPhases.length);
+    });
   }
 
   @override
   void dispose() {
-    _labelTimer?.cancel();
+    _cycleTimer?.cancel();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'افتح شروط البث المباشر',
-    child: Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(30),
-      elevation: 7,
-      shadowColor: const Color(0x66E84490),
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(30),
-        child: Ink(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFF559D), Color(0xFFE33D8D)],
-            ),
+  Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final label = _hovered ? 'LIVE' : _labelPhases[_phase];
+    final expanded = label != null;
+    final animationDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 240);
+
+    return Semantics(
+      button: true,
+      label: 'بدء بث مباشر',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
+          elevation: 7,
+          shadowColor: const Color(0x66E84490),
+          child: InkWell(
+            onTap: widget.onTap,
             borderRadius: BorderRadius.circular(30),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 62,
-                child: Center(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 360),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, .14),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: child,
-                      ),
-                    ),
-                    child: Text(
-                      _showLive ? 'LIVE' : 'PARTY',
-                      key: ValueKey(_showLive),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: .4,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 54, end: expanded ? 126 : 54),
+              duration: animationDuration,
+              curve: Curves.easeOutCubic,
+              builder: (context, width, child) => Ink(
+                height: 52,
+                width: width,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF559D), Color(0xFFE33D8D)],
+                  ),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: child,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ClipRect(
+                    child: AnimatedContainer(
+                      duration: animationDuration,
+                      curve: Curves.easeOutCubic,
+                      width: expanded ? (label == 'PARTY' ? 52 : 42) : 0,
+                      child: AnimatedOpacity(
+                        duration: animationDuration,
+                        opacity: expanded ? 1 : 0,
+                        child: Text(
+                          label ?? '',
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .5,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                  AnimatedContainer(
+                    duration: animationDuration,
+                    width: expanded ? 6 : 0,
+                  ),
+                  const Icon(
+                    Icons.videocam_rounded,
+                    color: Colors.white,
+                    size: 25,
+                  ),
+                ],
               ),
-              SizedBox(width: 10),
-              Icon(Icons.videocam_rounded, color: Colors.white, size: 25),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

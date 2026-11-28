@@ -22,6 +22,26 @@ final startupAdvertisementProvider =
       throw const FormatException('بيانات إعلان شاشة البداية غير مفهومة.');
     });
 
+final homeBannersProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      final data = await ref
+          .watch(apiClientProvider)
+          .get(
+            '/home-banners',
+            query: const {'locale_code': 'ar'},
+            options: Options(
+              connectTimeout: const Duration(seconds: 4),
+              receiveTimeout: const Duration(seconds: 4),
+            ),
+          );
+      if (data is! List) {
+        throw const FormatException(
+          'بيانات إعلانات الصفحة الرئيسية غير مفهومة.',
+        );
+      }
+      return data.whereType<Map<String, dynamic>>().toList();
+    });
+
 final liveRoomsProvider = FutureProvider.autoDispose
     .family<List<LiveRoom>, String?>((ref, countryCode) async {
       final page = await ref
