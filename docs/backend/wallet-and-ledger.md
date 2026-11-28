@@ -1,0 +1,15 @@
+# Wallet and ledger
+
+The Phase 01 schema is authoritative. `wallets.available_balance` and `held_balance` are projections; append-only `wallet_ledger_entries` record every committed change. MySQL ledger triggers reject updates and deletes. Use least-privilege database grants so the Laravel account cannot bypass the trigger policy.
+
+`WalletService::postTransfer` validates integer, nonzero balanced deltas; sorts and locks wallet rows; checks unit, status, and sufficient balance; writes a posted transaction and immutable lines; and updates projections in one database transaction. Idempotency keys are scoped to the acting user and bound to a request hash. A retry with the same body returns the original transaction; a different body conflicts. MySQL tests exercise simultaneous spending, duplicate requests, insufficient balance, rollback, and ledger immutability.
+
+Gift settlement deducts the sender's coins and splits the value across the host, the host's approved agency, and platform treasury using configured basis points. The split and agency commission are stored against the gift transaction; balanced wallet lines, commission rows, audit/event state, and idempotency are committed together. Gift settlement and split validation have MySQL 8 integration coverage.
+
+Recharge orders snapshot their package terms. A signed, opt-in local sandbox webhook validates the order, exact amount and currency, and provider transaction identifier, then issues coins once through an external-issuance ledger transaction. It is a development simulation: no fiat is collected, and no real provider is integrated. See [payment integrations](payment-integrations.md).
+
+Withdrawal methods store encrypted account details and a deterministic fingerprint; the API never returns the sensitive payload. An active approved host profile and verified method are required for a withdrawal request. `WalletService::placeHold` locks the host-earnings wallet, moves the requested amount from available to held, writes an idempotent linked transaction/ledger row, and snapshots a configured fiat quote. The rate is deliberately unset by default; configure `WITHDRAWAL_FIAT_PER_COIN` and `WITHDRAWAL_CURRENCY_CODE` only after finance approves the conversion rule. Rejection adds a compensating release entry. Admin settlement clears the hold, writes the host withdrawal/ledger/audit state, and records an operator-supplied external payout reference; it does **not** send bank funds.
+
+Admin adjustments are permission-gated and audited, use a balanced transfer against platform treasury, and support idempotency. There is no public arbitrary-balance endpoint. Real payout execution, provider reconciliation, and fiat movement remain unimplemented pending a selected payout provider.
+
+Never edit a posted ledger row or balance directly. Investigate discrepancies, lock the affected wallet, and use an authorized compensating transaction with an audit record. Any future reserve/hold operation must use balanced, idempotent ledger semantics before it is exposed through the API.

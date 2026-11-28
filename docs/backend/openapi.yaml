@@ -1,0 +1,936 @@
+openapi: 3.1.0
+info:
+  title: Live Social Platform API
+  version: 1.0.0-draft
+  description: >-
+    Draft inventory of the current Laravel API routes. The shared envelope is
+    described here; endpoint-specific schemas and integration tests remain
+    incomplete, so this is not yet a frozen Flutter contract.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Laravel development server
+security: []
+tags:
+  - name: Auth
+  - name: Social
+  - name: Feed
+  - name: Live
+  - name: Wallet
+  - name: Messaging
+  - name: Rooms
+  - name: Operations
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a user
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, display_name, email, password, password_confirmation]
+              properties:
+                username: { type: string, minLength: 3, maxLength: 32 }
+                display_name: { type: string, maxLength: 80 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10 }
+                password_confirmation: { type: string }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        '201': { $ref: '#/components/responses/Success' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in and issue a Sanctum token
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, password]
+              properties:
+                identifier: { type: string }
+                password: { type: string }
+                device_name: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/password/reset/request:
+    post:
+      tags: [Auth]
+      summary: Request a password reset code
+      operationId: requestPasswordReset
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/password/reset:
+    post:
+      tags: [Auth]
+      summary: Reset a password with a one-time code
+      operationId: resetPassword
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current token
+      operationId: logoutUser
+      security: [{ sanctumBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/email/verification-code:
+    post:
+      tags: [Auth]
+      summary: Send an email verification code
+      operationId: sendEmailVerificationCode
+      security: [{ sanctumBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+  /auth/email/verify:
+    post:
+      tags: [Auth]
+      summary: Verify account email
+      operationId: verifyEmail
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /me:
+    get:
+      tags: [Social]
+      summary: Get the authenticated profile
+      operationId: getMe
+      security: [{ sanctumBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+  /me/profile:
+    patch:
+      tags: [Social]
+      summary: Update permitted profile fields
+      operationId: updateMyProfile
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /users/search:
+    get:
+      tags: [Social]
+      summary: Search active profiles visible to the current user
+      operationId: searchUsers
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 80 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /users/{user}:
+    get:
+      tags: [Social]
+      summary: Get a public profile
+      operationId: getUserProfile
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+  /users/{userId}/follow:
+    post:
+      tags: [Social]
+      summary: Follow a user
+      operationId: followUser
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    delete:
+      tags: [Social]
+      summary: Unfollow a user
+      operationId: unfollowUser
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /users/{userId}/block:
+    post:
+      tags: [Social]
+      summary: Block a user
+      operationId: blockUser
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    delete:
+      tags: [Social]
+      summary: Unblock a user
+      operationId: unblockUser
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /users/{userId}/reports:
+    post:
+      tags: [Operations]
+      summary: Submit a user report
+      operationId: reportUser
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: integer } }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /devices:
+    post:
+      tags: [Auth]
+      summary: Register a push notification device
+      operationId: registerDevice
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /devices/{deviceUuid}:
+    delete:
+      tags: [Auth]
+      summary: Revoke an owned device registration
+      operationId: revokeDevice
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: deviceUuid, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /friends:
+    get:
+      tags: [Social]
+      summary: List accepted friends
+      operationId: listFriends
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /friends/{userId}:
+    delete:
+      tags: [Social]
+      summary: Remove an accepted friend
+      operationId: removeFriend
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /friend-requests:
+    get:
+      tags: [Social]
+      summary: List incoming or outgoing friend requests
+      operationId: listFriendRequests
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: direction, in: query, required: true, schema: { type: string, enum: [incoming, outgoing] } }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /friend-requests/to/{userId}:
+    post:
+      tags: [Social]
+      summary: Send or retrieve a pending friend request
+      operationId: sendFriendRequest
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' }, '201': { $ref: '#/components/responses/Success' } }
+  /friend-requests/{friendshipId}/accept:
+    post:
+      tags: [Social]
+      summary: Accept an incoming friend request
+      operationId: acceptFriendRequest
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: friendshipId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /friend-requests/{friendshipId}/decline:
+    post:
+      tags: [Social]
+      summary: Decline an incoming friend request
+      operationId: declineFriendRequest
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: friendshipId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /friend-requests/{friendshipId}:
+    delete:
+      tags: [Social]
+      summary: Cancel an outgoing friend request
+      operationId: cancelFriendRequest
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: friendshipId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /feed:
+    get:
+      tags: [Feed]
+      summary: List visible feed posts
+      operationId: listFeed
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /posts:
+    post:
+      tags: [Feed]
+      summary: Create a text post or poll
+      operationId: createPost
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /posts/{postId}/like:
+    post:
+      tags: [Feed]
+      summary: Like a post
+      operationId: likePost
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: postId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /posts/{postId}/comments:
+    post:
+      tags: [Feed]
+      summary: Comment on a post
+      operationId: commentOnPost
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: postId, in: path, required: true, schema: { type: integer } }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /posts/{postId}/share:
+    post:
+      tags: [Feed]
+      summary: Record a post share
+      operationId: sharePost
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: postId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /polls/{pollId}/votes:
+    post:
+      tags: [Feed]
+      summary: Vote in a post poll
+      operationId: voteInPoll
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: pollId, in: path, required: true, schema: { type: integer } }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /live/rooms:
+    get:
+      tags: [Live]
+      summary: Discover live rooms
+      operationId: listLiveRooms
+      parameters:
+        - { name: category_id, in: query, schema: { type: integer } }
+        - { name: country_code, in: query, schema: { type: string, minLength: 2, maxLength: 2 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 30 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    post:
+      tags: [Live]
+      summary: Create a scheduled room for an approved host
+      operationId: createLiveRoom
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /live/rooms/{room}/start:
+    post:
+      tags: [Live]
+      summary: Start a live room
+      operationId: startLiveRoom
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: room, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /live/rooms/{room}/join:
+    post:
+      tags: [Live]
+      summary: Join a live room
+      operationId: joinLiveRoom
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: room, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /live/rooms/{room}/leave:
+    post:
+      tags: [Live]
+      summary: Leave a live room
+      operationId: leaveLiveRoom
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: room, in: path, required: true, schema: { type: integer } }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /live/rooms/{room}/end:
+    post:
+      tags: [Live]
+      summary: End a live room
+      operationId: endLiveRoom
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: room, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /gifts:
+    get:
+      tags: [Wallet]
+      summary: List active gifts
+      operationId: listGifts
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /gifts/send:
+    post:
+      tags: [Wallet]
+      summary: Send a server-priced virtual gift
+      operationId: sendGift
+      security: [{ sanctumBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gift_id, receiver_user_id, idempotency_key]
+              properties:
+                gift_id: { type: integer }
+                receiver_user_id: { type: integer }
+                room_id: { type: [integer, 'null'] }
+                quantity: { type: integer, minimum: 1, maximum: 100, default: 1 }
+                idempotency_key: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        '201': { $ref: '#/components/responses/Success' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /wallet:
+    get:
+      tags: [Wallet]
+      summary: Get the current wallet balances
+      operationId: getWallet
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /wallet/transactions:
+    get:
+      tags: [Wallet]
+      summary: List wallet transactions and ledger entries
+      operationId: listWalletTransactions
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /withdrawal-methods:
+    get:
+      tags: [Wallet]
+      summary: List the authenticated user's payout methods without exposing account details
+      operationId: listWithdrawalMethods
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    post:
+      tags: [Wallet]
+      summary: Submit encrypted payout details for admin verification
+      operationId: createWithdrawalMethod
+      security: [{ sanctumBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method_type, provider, account_holder_name, account_details]
+              properties:
+                method_type: { type: string, enum: [bank, mobile_money, e_wallet, paypal] }
+                provider: { type: string, maxLength: 64 }
+                account_holder_name: { type: string, maxLength: 160 }
+                account_details: { type: object, additionalProperties: { type: string, maxLength: 160 } }
+                is_default: { type: boolean }
+      responses:
+        '201': { $ref: '#/components/responses/Success' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /withdrawal-methods/{methodId}/default:
+    patch:
+      tags: [Wallet]
+      summary: Select a payout method as the default
+      operationId: setDefaultWithdrawalMethod
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: methodId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '404': { $ref: '#/components/responses/Error' }
+  /withdrawal-methods/{methodId}:
+    delete:
+      tags: [Wallet]
+      summary: Disable a payout method
+      operationId: disableWithdrawalMethod
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: methodId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /withdrawals:
+    get:
+      tags: [Wallet]
+      summary: List current user's withdrawal requests
+      operationId: listWithdrawals
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    post:
+      tags: [Wallet]
+      summary: Place an idempotent hold for an approved host withdrawal
+      operationId: createWithdrawal
+      security: [{ sanctumBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [withdrawal_method_id, coin_amount, idempotency_key]
+              properties:
+                withdrawal_method_id: { type: integer }
+                coin_amount: { type: integer, minimum: 1, maximum: 1000000000 }
+                idempotency_key: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        '201': { $ref: '#/components/responses/Success' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /payments/packages:
+    get:
+      tags: [Wallet]
+      summary: List active recharge packages
+      operationId: listRechargePackages
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /payments/orders:
+    post:
+      tags: [Wallet]
+      summary: Create a pending sandbox recharge order
+      operationId: createRechargeOrder
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /payments/orders/{publicOrderId}:
+    get:
+      tags: [Wallet]
+      summary: Read an owned recharge order
+      operationId: getRechargeOrder
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: publicOrderId, in: path, required: true, schema: { type: string, maxLength: 26 } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /payments/webhook:
+    post:
+      tags: [Wallet]
+      summary: Process a signed sandbox failure/cancellation event
+      operationId: sandboxPaymentWebhook
+      parameters: [{ name: X-Sandbox-Signature, in: header, required: true, schema: { type: string } }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /notifications:
+    get:
+      tags: [Operations]
+      summary: List current user notifications
+      operationId: listNotifications
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /notifications/{notificationId}/read:
+    patch:
+      tags: [Operations]
+      summary: Mark a notification as read
+      operationId: markNotificationRead
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: notificationId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /notifications/read-all:
+    post:
+      tags: [Operations]
+      summary: Mark all notifications as read
+      operationId: markAllNotificationsRead
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /hosts/applications:
+    post:
+      tags: [Operations]
+      summary: Apply to become a host
+      operationId: submitHostApplication
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /hosts/status:
+    get:
+      tags: [Operations]
+      summary: Read current host application status
+      operationId: getHostStatus
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /rankings:
+    get:
+      tags: [Operations]
+      summary: Read ranking snapshot
+      operationId: listRankings
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /pk/invitations:
+    post:
+      tags: [Live]
+      summary: Create a PK invitation
+      operationId: createPkInvitation
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /pk/battles/{battleId}/accept:
+    post:
+      tags: [Live]
+      summary: Accept a PK invitation
+      operationId: acceptPkInvitation
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: battleId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /pk/battles/{battleId}/start:
+    post:
+      tags: [Live]
+      summary: Start a PK battle
+      operationId: startPkBattle
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: battleId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /pk/battles/{battleId}/end:
+    post:
+      tags: [Live]
+      summary: End a PK battle and calculate its winner
+      operationId: endPkBattle
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: battleId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /group-rooms:
+    get:
+      tags: [Rooms]
+      summary: List public live group rooms
+      operationId: listGroupRooms
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    post:
+      tags: [Rooms]
+      summary: Create a group room
+      operationId: createGroupRoom
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /group-rooms/{roomId}/join:
+    post:
+      tags: [Rooms]
+      summary: Join a group room as a muted participant
+      operationId: joinGroupRoom
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: roomId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /group-rooms/{roomId}/leave:
+    post:
+      tags: [Rooms]
+      summary: Leave a group room
+      operationId: leaveGroupRoom
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: roomId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /group-rooms/{roomId}/token:
+    post:
+      tags: [Rooms]
+      summary: Refresh a group-room stream token
+      operationId: refreshGroupRoomToken
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: roomId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /group-rooms/{roomId}/seats/{seatNumber}:
+    post:
+      tags: [Rooms]
+      summary: Request a group-room seat
+      operationId: requestGroupRoomSeat
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: roomId, in: path, required: true, schema: { type: integer } }
+        - { name: seatNumber, in: path, required: true, schema: { type: integer } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /group-rooms/{roomId}/seats/{userId}:
+    patch:
+      tags: [Rooms]
+      summary: Change a seated participant's media permissions
+      operationId: moderateGroupRoomSeat
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: roomId, in: path, required: true, schema: { type: integer } }
+        - { name: userId, in: path, required: true, schema: { type: integer } }
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /group-rooms/{roomId}/end:
+    post:
+      tags: [Rooms]
+      summary: End a group room
+      operationId: endGroupRoom
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: roomId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /agencies:
+    get:
+      tags: [Operations]
+      summary: List approved agencies
+      operationId: listAgencies
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    post:
+      tags: [Operations]
+      summary: Submit an agency application
+      operationId: createAgencyApplication
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /agencies/join:
+    post:
+      tags: [Operations]
+      summary: Request agency membership
+      operationId: requestAgencyMembership
+      security: [{ sanctumBearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /conversations:
+    get:
+      tags: [Messaging]
+      summary: List conversations
+      operationId: listConversations
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /conversations/with/{userId}:
+    post:
+      tags: [Messaging]
+      summary: Start or retrieve a direct conversation
+      operationId: startConversation
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /conversations/{conversationId}/messages:
+    get:
+      tags: [Messaging]
+      summary: List conversation messages
+      operationId: listConversationMessages
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: conversationId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    post:
+      tags: [Messaging]
+      summary: Send a text message
+      operationId: sendConversationMessage
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: conversationId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, client_message_id]
+              properties:
+                body: { type: string, maxLength: 5000 }
+                client_message_id: { type: string, format: uuid }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /conversations/{conversationId}/read:
+    post:
+      tags: [Messaging]
+      summary: Mark incoming messages as read through a message cursor
+      operationId: markConversationRead
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ name: conversationId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [through_message_id]
+              properties:
+                through_message_id: { type: integer, minimum: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /videos:
+    get:
+      tags: [Feed]
+      summary: List visible, processed short videos
+      operationId: listShortVideos
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 30, default: 15 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: category_id, in: query, schema: { type: integer }, description: Filter to an active video category. }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /videos/categories:
+    get:
+      tags: [Feed]
+      summary: List active short-video categories
+      operationId: listShortVideoCategories
+      security: [{ sanctumBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /videos/upload:
+    post:
+      tags: [Feed]
+      summary: Upload a private short-video draft
+      description: Accepts MP4, MOV, or WEBM up to VIDEO_MAX_UPLOAD_KILOBYTES. Processing runs in a queued job. A development processor leaves the video unavailable for publication.
+      operationId: uploadShortVideo
+      security: [{ sanctumBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [video]
+              properties:
+                video: { type: string, format: binary }
+                description: { type: string, maxLength: 2000 }
+                visibility: { type: string, enum: [public, followers, private] }
+                category_id: { type: integer, description: Must refer to an active video category. }
+      responses:
+        '201': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/Error' }
+  /videos/{postId}:
+    parameters:
+      - { name: postId, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Feed]
+      summary: Read a visible short-video post and engagement counts
+      operationId: showShortVideo
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' }, '404': { $ref: '#/components/responses/Error' } }
+    delete:
+      tags: [Feed]
+      summary: Remove the caller's own short video
+      operationId: deleteOwnShortVideo
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' }, '404': { $ref: '#/components/responses/Error' } }
+  /videos/{postId}/media/{mediaId}:
+    get:
+      tags: [Feed]
+      summary: Stream a processed short-video asset with private byte-range support
+      operationId: streamShortVideoMedia
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: postId, in: path, required: true, schema: { type: integer } }
+        - { name: mediaId, in: path, required: true, schema: { type: integer } }
+        - { name: Range, in: header, required: false, schema: { type: string, example: 'bytes=0-1023' } }
+      responses:
+        '200': { description: Video stream, content: { video/mp4: { schema: { type: string, format: binary } } } }
+        '206': { description: Partial video stream with Content-Range header, content: { video/mp4: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '416': { $ref: '#/components/responses/Error' }
+  /videos/{postId}/comments:
+    parameters:
+      - { name: postId, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Feed]
+      summary: List visible comments on a short video
+      operationId: listShortVideoComments
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    post:
+      tags: [Feed]
+      summary: Comment on a visible short video
+      operationId: createShortVideoComment
+      security: [{ sanctumBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties: { body: { type: string, maxLength: 2000 } }
+      responses: { '201': { $ref: '#/components/responses/Success' }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /videos/{postId}/likes:
+    parameters:
+      - { name: postId, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Feed]
+      summary: Like a visible short video idempotently
+      operationId: likeShortVideo
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+    delete:
+      tags: [Feed]
+      summary: Remove the caller's like from a short video
+      operationId: unlikeShortVideo
+      security: [{ sanctumBearer: [] }]
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /videos/{postId}/views:
+    post:
+      tags: [Feed]
+      summary: Record one unique view per user and video
+      operationId: recordShortVideoView
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: postId, in: path, required: true, schema: { type: integer } }
+      responses: { '200': { $ref: '#/components/responses/Success' } }
+  /videos/{postId}/shares:
+    post:
+      tags: [Feed]
+      summary: Record an internal short-video share
+      operationId: shareShortVideo
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: postId, in: path, required: true, schema: { type: integer } }
+      responses: { '201': { $ref: '#/components/responses/Success' } }
+  /videos/{postId}/reports:
+    post:
+      tags: [Feed]
+      summary: Report a short video
+      operationId: reportShortVideo
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: postId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code: { type: string, enum: [spam, sexual_content, violence, harassment, copyright, other] }
+                details: { type: string, maxLength: 2000 }
+      responses: { '201': { $ref: '#/components/responses/Success' }, '200': { description: Existing open report reused } }
+components:
+  securitySchemes:
+    sanctumBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  requestBodies:
+    JsonObject:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: true
+            description: Endpoint-specific request fields are defined in api-documentation.md and FormRequest classes.
+  responses:
+    Success:
+      description: Successful request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+    Error:
+      description: Request rejected
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required: [success, message, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        message: { type: string }
+        data: {}
+        meta: { type: object, additionalProperties: true }
+    ErrorEnvelope:
+      type: object
+      required: [success, message, errors]
+      properties:
+        success: { type: boolean, const: false }
+        message: { type: string }
+        errors: { type: object, additionalProperties: true }

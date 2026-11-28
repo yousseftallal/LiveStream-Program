@@ -1,0 +1,95 @@
+# Phase 02 implementation and acceptance checklist
+
+## Current decision
+
+**Phase 02 is not complete.** The Laravel backend and independent Blade dashboard have been exercised against MySQL 8.0.46. Flutter development now exists under `mobile/`, but the backend and external provider acceptance gaps below remain; do not treat a local Flutter Web build as production readiness.
+
+Latest local verification (2026-11-28): Laravel SQLite **38/38** tests, isolated MySQL 8.0.46 **50/50** tests, Flutter analysis clean, Flutter tests **6/6**, and Flutter Web release build successful. The MySQL integration runner now fails closed unless it targets the local `phase02_final_mysql` database with its database-scoped test account. Composer updated 17 dependencies; the update reported no advisories, while a separate Packagist audit recheck timed out and remains unverified. See [`testing-report.md`](testing-report.md) for exact commands and remaining verification limits.
+
+Status labels below follow the requested vocabulary:
+
+- **Implemented and tested** — the behavior has automated test evidence on the named database/runtime.
+- **Implemented but not fully tested** — a working code path exists, but acceptance coverage or external validation is incomplete.
+- **Partially implemented** — only a subset of the requirement exists.
+- **Blocked by external credentials** — the adapter or configuration path exists, but the real provider cannot be exercised without credentials/account access.
+- **Not implemented** — no functional path is present.
+
+## Database, runtime, and common services
+
+| Required feature | Status | Evidence and remaining work |
+|---|---|---|
+| Preserve the Phase 01 MySQL design | Implemented and tested | Canonical `database/schema/mysql.sql` remains unchanged. Full rollback on MySQL 8.0.46 retained all 96 Phase 01 tables, 168 foreign keys, ledger triggers and sentinel user data; only Laravel's migrations repository table remained. Fresh creation and adoption paths were exercised. |
+| Run/re-run/rollback Laravel migrations on target MySQL | Implemented and tested | Fresh schema, repeated migrate no-op, adopted schema, full 12-migration rollback/reapply, and feature-migration rollback/reapply were exercised on MySQL 8.0.46. See exact catalog counts and commands in `testing-report.md`. |
+| REST API v1, validation, error envelope, pagination, throttling | Implemented but not fully tested | Routes and shared response handling exist; some endpoint-specific OpenAPI response schemas and lifecycle tests remain. |
+| Separate admin authentication, session, CSRF, login throttle, permission middleware | Implemented and tested | SQLite admin authentication/guard tests and MySQL permission checks cover selected paths. An automated route invariant verifies authenticated writes have permission middleware or use current-password/authenticator-code self-verification; full end-to-end behavior for every role/permission combination remains outstanding. |
+| Queue, cache, Redis, Reverb operational setup | Partially implemented | Laravel database-backed cache, sessions, queue, batches and failed-job storage are migrated and tested on MySQL 8. Redis/Reverb configuration and event/channel definitions exist, but a Redis/Reverb deployment and connected client were not available for acceptance testing. |
+
+## Backend feature checklist
+
+| Phase 02 feature | Status | Evidence and remaining work |
+|---|---|---|
+| Registration, login/logout, Sanctum tokens, reset and email verification | Implemented but not fully tested | Core flows have SQLite tests. Production mail delivery, phone/SMS OTP, mobile MFA, OAuth, and full device/session revocation flows remain incomplete or untested. Optional admin TOTP MFA and single-use recovery codes are implemented separately below. |
+| User profile, follow/unfollow, block/unblock, profile report | Implemented but not fully tested | Follow/block/report, friend request lifecycle, and profile search exist. Search and profile details honor public/follower/private visibility and mutual block hiding; blocks cancel pending/accepted friend edges. SQLite and MySQL tests cover friend lifecycle, search visibility and block enforcement. The full privacy matrix, achievements, badges, and online presence remain. |
+| Feed posts, likes, comments, shares, polls and votes | Implemented but not fully tested | Database/API paths exist. General feed media upload, richer moderation, recommendation/search, and real-time fanout remain. |
+| Live-room create/start/join/leave/end/discovery | Implemented but not fully tested | Server lifecycle and mock/LiveKit token interfaces exist. Viewer-count reconciliation, recommendations, provider webhooks, reconnect handling, and ordinary room mute/unmute controls remain. Admin viewer kick/ban/unban is implemented in the dashboard. |
+| LiveKit provider abstraction and short-lived tokens | Blocked by external credentials | Mock and LiveKit adapters are implemented. LiveKit credentials, provider-side lifecycle, and a real media client were unavailable. |
+| Agora provider adapter | Not implemented | The current streaming abstraction has mock and LiveKit implementations; an Agora adapter has not been written. |
+| Gift catalog, sending/receiving, wallet deduction, host earnings, agency commission, platform split | Implemented and tested | MySQL 8 tests verify locked sender deduction, host/agency/platform split, ledger lines, uniqueness, configured commission and retries. Gift batch sending and client animation playback remain. |
+| Wallet balance and immutable double-entry transfer ledger | Implemented and tested | MySQL 8 tests cover concurrent spending, duplicate/idempotent requests, insufficient funds, transaction rollback and the append-only trigger. External issuance is explicitly represented as an issuance line, not a COIN transfer. |
+| Recharge packages and order creation | Implemented but not fully tested | Orders snapshot coin, bonus, amount and currency; admin package CRUD is tested. Package sales/report filters and store billing verification remain. |
+| Sandbox payment verification and webhook settlement | Implemented and tested | Signed sandbox events, exact amount/currency, transaction ID dedupe, order state, idempotency and issuance are MySQL-tested. Settlement only works in local/testing with explicit opt-in and does not collect real money. |
+| Production gateway initiation, official signature verification, refunds/disputes | Partially implemented | The provider interface, signed sandbox mode, and fail-closed behavior exist. No specific production gateway adapter was selected or implemented; credentials are also unavailable. |
+| Withdrawal request hold, review, reject release, admin settlement ledger | Implemented and tested | MySQL tests cover hold/retry, approval/rejection and ledger settlement/audit. Settlement records a supplied external payout reference; it does not send funds through a banking provider. |
+| Real payout execution and provider reconciliation | Partially implemented | Admin records a payout reference and posts the ledger settlement, but there is no provider execution adapter or reconciliation workflow. A payout provider/account must be selected and configured. |
+| PK invitation/lifecycle, gift score and winner calculation | Partially implemented | Server-side flow and admin cancellation/events exist. Real-time score broadcasts, full rankings/history analytics and complete lifecycle tests remain. |
+| Group audio/video room lifecycle, participants and seats | Implemented but not fully tested | Join/leave, seat permissions, provider token checks, and permission-checked admin participant kick/ban/unban/microphone mute/unmute exist. Active bans block API joins; participant removal clears seats and moderation changes are audited. Admin mute/unmute invokes the provider and commits local state only after acceptance; HTTP fake tests cover success and rejection. LiveKit media behavior, remote-unmute configuration, and realtime participant updates still need provider/client tests. |
+| Secure short-video upload, private media, feed/details, categories, comments, likes, shares, views, reports | Implemented and tested | SQLite and MySQL 8 tests cover active category listing/filtering, upload category validation, private storage, processing state, byte ranges, visibility/block rules, interactions and report dedupe. Transcoding, thumbnails, playback acceptance and content retention policy remain. |
+| Background short-video processing interface | Partially implemented | Queue/job and processor interface exist. Development processor marks assets unavailable; no transcoder is configured, so publishing is correctly refused. |
+| FCM notifications and in-app inbox | Partially implemented | Queued HTTP v1 integration, preference checks, token encryption, in-app records and per-device queued/sent/failed/skipped attempt tracking exist. Admin broadcasts target one active user, all active users, active hosts, or a selected country; MySQL tests cover targeting and delivery state transitions. FCM credentials and confirmation that a device displayed the message remain unavailable. |
+| Direct messaging | Partially implemented | Conversations and idempotent text messages exist. Read receipts now persist idempotently through a per-conversation message cursor and are exposed to conversation members; SQLite tests cover cursor limits, duplicate reads and access control. Attachments, richer moderation and real-time message delivery remain. |
+| Host applications, status, earnings and room enforcement | Implemented but not fully tested | Admin approval, status, earnings and room data paths exist. Full host performance/reports and lifecycle acceptance tests remain. |
+| Agency registration, membership, approval, commission and earnings | Implemented but not fully tested | Admin application/member approval, settings, commission ledger and dashboard totals exist. Agency owner self-service, statements/period closing and withdrawal eligibility are incomplete. |
+| Rankings, experience, levels and rewards | Partially implemented | Rankings and experience history are read from real tables; level/reward configuration is available. Authoritative experience-award rules, scheduled snapshot generation and reward granting remain. |
+
+## Independent Admin Dashboard checklist
+
+| Required module | Status | Current scope and gap |
+|---|---|---|
+| A. Dashboard | Implemented but not fully tested | User/host/agency/room/gift/withdrawal counts, captured recharge revenue grouped by currency, recent activity and queue counts use live database rows; a MySQL dashboard render test now covers the aggregate page, but every metric’s edge cases are not covered. |
+| B. User management | Implemented but not fully tested | Search/filter, details, permitted profile edit, status changes, reports, wallet projections, devices/sessions, recent activity and audit are present. Full MySQL coverage for every filter/moderation path and avatar editing remains. |
+| C. Live room management | Implemented but not fully tested | Search/filter, host and audience detail, room statistics/events, audited end/suspend, and permission-checked viewer kick/ban/unban are implemented. Bans block new API joins and can expire; local state commits only after the streaming provider accepts participant removal. MySQL tests cover mock-mode actions, join denial/lift, counts, audit, and a rejected LiveKit request rollback. Successful removal against a real LiveKit account and real-time client behavior remain credential-blocked. |
+| D. Gifts management | Implemented and tested | Gift create/edit/status/price, categories, animation metadata and audit are connected to Phase 01 tables and exercised on MySQL 8. Asset upload/storage lifecycle is external to this form. |
+| E. Wallet management | Implemented and tested | Wallet search, balances, filtered/paginated ledger, immutable transaction details, and permission-checked balanced adjustments with audit are connected to Phase 01 records and covered by MySQL tests. |
+| F. Payments and recharge | Partially implemented | Recharge package CRUD, payment filters/details, settlement/ledger linkage and failure statuses are database-backed. Production gateway selection, editable provider credentials/settings, refunds and disputes need a selected provider and credentials. |
+| G. Withdrawals | Implemented but not fully tested | Review, reject release, approved settlement reference, notes, permissions and audit are present and MySQL-tested. Actual payout execution and payout detail access remain external/incomplete. |
+| H. Hosts | Implemented but not fully tested | Application review, searchable host profiles, host detail, wallet/earnings history, room history, status enforcement and audits use live records. Period performance reports and broad lifecycle coverage remain. |
+| I. Agencies | Implemented but not fully tested | Search/filter, application and member review, agency detail, member list, commission history, wallet snapshot and configurable commission are real and access-controlled. Owner self-service, statement closing and agency withdrawal eligibility remain. |
+| J. PK management | Partially implemented | Search/filter, battle detail, participants, server scores, rewards/events and audited cancellation are available and MySQL-tested. Score correction policy, reports and full PK lifecycle/ranking behavior remain. |
+| K. Audio/video rooms | Implemented but not fully tested | Group room details include seats, participants, room roles, events, audited end/suspend, and permission-checked participant kick/ban/unban/microphone mute/unmute. Bans block new joins and moderation is sent to the provider. HTTP fakes test mute/unmute and rejection rollback; successful real-provider actions and client updates remain untested. Ordinary live-room viewer mute controls are still absent. |
+| L. Short-video management | Implemented and tested | Video search/category/status filters, details, private preview, report review, category administration and audited visibility moderation are connected to real records and covered by MySQL tests. Processing/transcoding acceptance remains a backend integration gap. |
+| M. Notifications | Implemented but not fully tested | Queued sends target one active user, all active users, active hosts, or users in a selected country. MySQL tests verify audience targeting, per-device queued/sent/failed/skipped states, retries, attempts, safe error codes, and admin status display. FCM credentials and proof of device display remain external/unavailable. |
+| N. Rankings and levels | Partially implemented | Ranking snapshot, experience rows, levels and rewards are database-backed and editable. Business rules for awarding experience and fulfillment are missing. |
+| O. Reports and analytics | Implemented but not fully tested | Revenue by currency, payment status, gifts/splits, host/agency earnings, growth, live statistics, and withdrawals read real rows. Period-filtered CSV export uses the same aggregates, requires `finance.read`, is audited and formula-safe, and has MySQL coverage; aggregate edge cases and richer charts remain. |
+| P. Admin roles and permissions | Implemented but not fully tested | Admin create/status, role create/delete, permissions and assignments use server checks/audit; super-admin status changes serialize on the protected role row and self-disable is blocked. Every write route is permission-gated or covered as an authenticated self-service action. Admins can change their password and optionally enable TOTP MFA; authenticator secrets are encrypted, codes are rate-limited and single-use, recovery codes are shown once, HMAC-stored and atomically single-use, and recovery-code rotation is audited. Mandatory MFA policy, email recovery, broader role-by-route behavior, adversarial concurrency and dedicated last-super-admin race tests remain. |
+| Q. System settings | Partially implemented | Financial commission/withdrawal quote and audited feature toggles (gifts/live/recharge/videos) are editable and take effect at API boundaries. Provider credential/settings remain read-only until a gateway/provider is selected; notification/streaming tuning remains. |
+| R. Audit logs | Implemented but not fully tested | Real audit records support filters, pagination and permission-checked CSV export; export itself is audited and formula cells are escaped. Retention, signed archival and a full audit integrity process are not implemented. |
+
+## External integrations and release blockers
+
+| Integration | Status | What can be tested now |
+|---|---|---|
+| MySQL | Implemented and tested | Official MySQL Community Server 8.0.46 isolated instance; migrations, schema checks, transactional feature tests, and latest migration rollback/reapply. |
+| LiveKit | Blocked by external credentials | Mock mode, token adapter, participant removal, and group microphone mute/unmute request/error handling are implemented. Tests use HTTP fakes; provider lifecycle, successful moderation and client media still need real credentials. LiveKit remote unmute may require enabling `enable_remote_unmute`. See the [official LiveKit Room Service API](https://docs.livekit.io/reference/other/roomservice-api/). |
+| FCM | Blocked by external credentials | Queue behavior and per-device delivery state/retries are MySQL-tested; actual Google OAuth/FCM delivery needs a service account and project. |
+| Payment gateway | Partially implemented | Signed opt-in sandbox settlement is tested; no provider-specific production adapter is implemented. Real payment callbacks require provider selection and credentials. |
+| Payout provider | Partially implemented | Internal request/hold/review/ledger and manual-reference settlement are tested; no provider execution/reconciliation adapter exists. |
+| Video processing | Partially implemented | Private upload, queue dispatch, category selection and visibility gates are tested; no transcoder, thumbnail service, or configured object-storage lifecycle is available. |
+| Redis/Reverb | Partially implemented | Configuration and queued/event paths exist; a real Redis/Reverb instance and connected clients were not acceptance-tested. |
+
+## Tested MySQL target
+
+The server used was official MySQL Community Server **8.0.46** on an isolated local instance. Details and compatibility findings are in [`database-integration-report.md`](database-integration-report.md). Do not generalize beyond that tested minor version without rerunning the target suite.
+
+## Final acceptance decision
+
+Phase 02 remains in progress because production payment and payout integrations, media processing, real streaming/push/realtime delivery, ordinary live-room viewer mute controls, and some core social/PK/experience workflows remain incomplete or untested. Group-room microphone mute/unmute is implemented with provider-failure rollback but has only been tested through HTTP fakes. The API documentation is a draft contract, not approval to begin Flutter work.

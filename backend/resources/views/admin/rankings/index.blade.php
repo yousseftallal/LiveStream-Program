@@ -1,0 +1,25 @@
+@extends('admin.layout', ['title' => 'Rankings and levels'])
+@section('content')
+<div class="page-head"><div><div class="eyebrow">Progression</div><h1>Rankings & levels</h1><p>Snapshots, experience events, level thresholds, and configured rewards are read from the database.</p></div></div>
+<section class="panel table-panel"><div class="table-toolbar"><div><h2>Create level</h2><p class="subtle">Experience is recorded by backend events; this page edits level thresholds and rewards only.</p></div></div>
+    <form class="stack-form" method="post" action="{{ route('admin.rankings.levels.store') }}" data-confirm="Create this user level?">@csrf<div class="form-row">
+        <div class="form-field"><label>Level number</label><input class="field" type="number" name="level_number" min="1" max="10000" required></div>
+        <div class="form-field"><label>Name</label><input class="field" name="name" maxlength="80" required></div>
+        <div class="form-field"><label>Minimum experience</label><input class="field" type="number" name="minimum_experience" min="0" required></div>
+    </div><button class="btn btn-primary" type="submit">Create level</button></form>
+</section>
+<section class="panel table-panel"><div class="table-toolbar"><h2>Level thresholds</h2><span class="subtle">{{ number_format($levels->total()) }} levels</span></div><div class="table-wrap"><table><thead><tr><th>Level</th><th>Name</th><th>Minimum XP</th><th>Rewards</th><th>Update</th></tr></thead><tbody>
+@forelse($levels as $level)<tr><td>#{{ $level->level_number }}</td><td>{{ $level->name }}</td><td>{{ number_format($level->minimum_experience) }}</td><td>
+    @foreach($rewards->where('user_level_id', $level->id) as $reward)<div>{{ $reward->reward_type }} · {{ $reward->reward_code }} × {{ $reward->reward_quantity }}<form class="inline-form" method="post" action="{{ route('admin.rankings.rewards.destroy', [$level->id, $reward->id]) }}" data-confirm="Remove this reward from future level configuration?">@csrf @method('DELETE')<button class="btn btn-danger btn-xs" type="submit">Remove</button></form></div>@endforeach
+    <form class="stack-form" method="post" action="{{ route('admin.rankings.rewards.store', $level->id) }}">@csrf<select class="select" name="reward_type"><option value="badge">Badge</option><option value="frame">Frame</option><option value="title">Title</option><option value="gift">Gift</option><option value="coins">Coins</option><option value="experience">Experience</option></select><input class="field" name="reward_code" maxlength="80" placeholder="Reward code" required><input class="field" type="number" name="reward_quantity" min="1" max="100000" value="1" required><button class="btn btn-soft btn-xs" type="submit">Add reward</button></form>
+</td><td><form class="stack-form" method="post" action="{{ route('admin.rankings.levels.update', $level->id) }}">@csrf @method('PUT')<input class="field" type="number" name="level_number" min="1" max="10000" value="{{ $level->level_number }}" required><input class="field" name="name" maxlength="80" value="{{ $level->name }}" required><input class="field" type="number" name="minimum_experience" min="0" value="{{ $level->minimum_experience }}" required><button class="btn btn-primary btn-xs" type="submit">Save level</button></form></td></tr>@empty<tr><td colspan="5" class="empty">No user levels are configured.</td></tr>@endforelse
+</tbody></table></div><div class="table-footer"><span>{{ $levels->total() }} levels</span>{{ $levels->links('admin.partials.pagination') }}</div></section>
+
+<section class="panel table-panel"><div class="table-toolbar"><div><h2>Latest ranking snapshot</h2><p class="subtle">{{ $snapshot ? $snapshot->ranking_type.' · '.$snapshot->period_start.' — '.$snapshot->period_end.' · generated '.$snapshot->generated_at : 'No ranking snapshot has been generated.' }}</p></div></div><div class="table-wrap"><table><thead><tr><th>Rank</th><th>User</th><th>Score</th><th>Metadata</th></tr></thead><tbody>
+@forelse($rankingEntries as $entry)<tr><td>{{ $entry->rank_position }}</td><td>&#64;{{ $entry->username }} · #{{ $entry->user_id }}</td><td>{{ number_format($entry->score) }}</td><td>{{ $entry->metadata ?: '—' }}</td></tr>@empty<tr><td colspan="4" class="empty">No ranking entries for the latest snapshot.</td></tr>@endforelse
+</tbody></table></div></section>
+
+<section class="panel table-panel"><div class="table-toolbar"><div><h2>Recent experience ledger</h2><p class="subtle">Append-only experience events stored in user_experience.</p></div></div><div class="table-wrap"><table><thead><tr><th>User</th><th>Experience</th><th>Source</th><th>Reference</th><th>Idempotency key</th><th>Created</th></tr></thead><tbody>
+@forelse($experience as $event)<tr><td>&#64;{{ $event->username }}</td><td>{{ number_format($event->experience_delta) }}</td><td>{{ $event->source_type }}</td><td>{{ $event->source_id ?? '—' }}</td><td>{{ $event->idempotency_key }}</td><td>{{ $event->created_at }}</td></tr>@empty<tr><td colspan="6" class="empty">No experience events are recorded.</td></tr>@endforelse
+</tbody></table></div></section>
+@endsection
