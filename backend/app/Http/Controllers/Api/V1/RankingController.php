@@ -19,7 +19,9 @@ class RankingController extends Controller
         $snapshot = DB::table('ranking_snapshots')->where('ranking_type', $data['type'])
             ->where('region_code', $data['region'] ?? 'global')->where('period_end', '>=', now('UTC'))
             ->orderByDesc('period_end')->first();
-        abort_unless($snapshot !== null, 404, 'No current ranking snapshot is available.');
+        if ($snapshot === null) {
+            return ApiResponse::success(['snapshot' => null, 'entries' => []], 'No ranking data is available yet.');
+        }
         $entries = DB::table('ranking_entries')->join('users', 'users.id', '=', 'ranking_entries.user_id')
             ->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
             ->where('ranking_snapshot_id', $snapshot->id)->orderBy('rank_position')->limit(100)

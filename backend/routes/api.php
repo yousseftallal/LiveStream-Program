@@ -38,6 +38,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::get('startup-advertisement', [StartupAdvertisementController::class, 'show'])->name('startup-advertisement.show');
     Route::get('payments/packages', [PaymentController::class, 'packages'])->name('payments.packages');
     Route::get('live/rooms', [LiveRoomController::class, 'index'])->name('live.index');
+    Route::get('videos/{postId}/media/{mediaId}/playback', [ShortVideoController::class, 'playback'])
+        ->whereNumber('postId')->whereNumber('mediaId')->middleware('signed:relative')->name('videos.playback');
 
     Route::middleware(['auth:sanctum', 'throttle:api-write'])->group(function (): void {
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');

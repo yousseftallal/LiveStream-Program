@@ -46,10 +46,10 @@ class LiveKitProvider implements StreamingProvider
     public function endRoom(string $roomName): void
     {
         $response = Http::timeout(8)
-            ->withToken($this->serverToken(['roomAdmin' => true]))
+            ->withToken($this->serverToken(['roomCreate' => true]))
             ->post(rtrim($this->serverUrl(), '/').'/twirp/livekit.RoomService/DeleteRoom', ['room' => $roomName]);
 
-        if (! $response->successful()) {
+        if (! $response->successful() && $response->json('code') !== 'not_found') {
             throw new RuntimeException('The LiveKit room service rejected the request.');
         }
     }
@@ -57,7 +57,7 @@ class LiveKitProvider implements StreamingProvider
     public function removeParticipant(string $roomName, string $identity): void
     {
         $response = Http::timeout(8)
-            ->withToken($this->serverToken(['roomAdmin' => true]))
+            ->withToken($this->serverToken(['roomAdmin' => true], $roomName))
             ->post(rtrim($this->serverUrl(), '/').'/twirp/livekit.RoomService/RemoveParticipant', [
                 'room' => $roomName,
                 'identity' => $identity,
@@ -71,7 +71,7 @@ class LiveKitProvider implements StreamingProvider
     public function setParticipantMicrophoneMuted(string $roomName, string $identity, bool $muted): void
     {
         $baseUrl = rtrim($this->serverUrl(), '/').'/twirp/livekit.RoomService/';
-        $authorization = $this->serverToken(['roomAdmin' => true]);
+        $authorization = $this->serverToken(['roomAdmin' => true], $roomName);
         $participant = Http::timeout(8)->withToken($authorization)->post($baseUrl.'GetParticipant', [
             'room' => $roomName,
             'identity' => $identity,
@@ -115,9 +115,12 @@ class LiveKitProvider implements StreamingProvider
     }
 
     /** @param array<string, bool> $permissions */
-    private function serverToken(array $permissions): string
+    private function serverToken(array $permissions, ?string $roomName = null): string
     {
         $now = now('UTC')->timestamp;
+        if ($roomName !== null) {
+            $permissions['room'] = $roomName;
+        }
 
         return JWT::encode([
             'iss' => $this->requiredConfig('streaming.livekit.api_key'),

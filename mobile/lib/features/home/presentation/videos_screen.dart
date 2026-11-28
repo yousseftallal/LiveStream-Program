@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -205,11 +206,17 @@ class _VideoUploadProgressState extends ConsumerState<_VideoUploadProgress> {
 
   Future<void> _upload() async {
     try {
+      final MultipartFile videoFile = kIsWeb
+          ? MultipartFile.fromBytes(
+              await widget.file.readAsBytes(),
+              filename: widget.file.name,
+            )
+          : await MultipartFile.fromFile(
+              widget.file.path,
+              filename: widget.file.name,
+            );
       final form = FormData.fromMap({
-        'video': await MultipartFile.fromFile(
-          widget.file.path,
-          filename: widget.file.name,
-        ),
+        'video': videoFile,
         'description': widget.description,
         'visibility': 'public',
       });
@@ -391,6 +398,9 @@ class _VideoTileState extends ConsumerState<_VideoTile> {
 
   Uri _normalize(String raw) {
     final uri = Uri.parse(raw);
+    if (!uri.hasScheme) {
+      return Uri.parse(AppConfig.apiBaseUrl).resolve(raw);
+    }
     if (uri.host == 'localhost' || uri.host == '127.0.0.1') {
       final base = Uri.parse(AppConfig.apiBaseUrl);
       return uri.replace(

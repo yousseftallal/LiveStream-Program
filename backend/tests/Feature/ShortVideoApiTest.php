@@ -151,13 +151,22 @@ class ShortVideoApiTest extends TestCase
     public function test_feed_detail_media_like_comment_and_unique_view_use_published_processed_videos(): void
     {
         $this->getJson('/api/v1/videos')->assertOk()->assertJsonPath('data.0.id', $this->videoId);
-        $this->getJson('/api/v1/videos/'.$this->videoId)->assertOk()
-            ->assertJsonPath('data.media.0.id', $this->mediaId)
-            ->assertJsonPath('data.media.0.playback_url', route('api.v1.videos.media', [$this->videoId, $this->mediaId]));
+        $detail = $this->getJson('/api/v1/videos/'.$this->videoId)->assertOk()
+            ->assertJsonPath('data.media.0.id', $this->mediaId);
+        $playbackUrl = $detail->json('data.media.0.playback_url');
+        $this->assertStringContainsString('/playback?', $playbackUrl);
+        $this->get($playbackUrl, ['Range' => 'bytes=1-2'])
+            ->assertStatus(206)->assertHeader('Content-Range', 'bytes 1-2/4');
         $this->get('/api/v1/videos/'.$this->videoId.'/media/'.$this->mediaId)
             ->assertOk()->assertHeader('Content-Type', 'video/mp4')->assertHeader('Accept-Ranges', 'bytes');
         $this->get('/api/v1/videos/'.$this->videoId.'/media/'.$this->mediaId, ['Range' => 'bytes=1-2'])
             ->assertStatus(206)->assertHeader('Content-Range', 'bytes 1-2/4');
+
+        $query = [];
+        parse_str((string) parse_url($playbackUrl, PHP_URL_QUERY), $query);
+        $query['viewer_id'] = $this->author->id;
+        $tamperedUrl = parse_url($playbackUrl, PHP_URL_PATH).'?'.http_build_query($query);
+        $this->get($tamperedUrl)->assertForbidden();
 
         $this->postJson('/api/v1/videos/'.$this->videoId.'/likes')->assertOk()->assertJsonPath('data.liked', true);
         $this->postJson('/api/v1/videos/'.$this->videoId.'/likes')->assertOk();

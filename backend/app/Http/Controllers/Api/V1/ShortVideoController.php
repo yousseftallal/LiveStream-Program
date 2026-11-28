@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -247,6 +248,30 @@ class ShortVideoController extends Controller
     {
         $this->ensureEnabled();
         $this->findVisiblePost($request, $postId);
+        return $this->streamMedia($request, $postId, $mediaId);
+    }
+
+    public function playback(Request $request, int $postId, int $mediaId): StreamedResponse
+    {
+        $this->ensureEnabled();
+        $data = $request->validate(['viewer_id' => ['required', 'integer', 'min:1']]);
+        $viewerId = (int) $data['viewer_id'];
+        $post = DB::table('social_posts')->where('id', $postId)->where('content_format', 'short_video')
+            ->where('status', 'published')->whereNull('deleted_at')->first(['user_id', 'visibility']);
+        abort_unless($post !== null, 404);
+        abort_if(DB::table('user_blocks')->where('blocker_user_id', $viewerId)->where('blocked_user_id', $post->user_id)->exists()
+            || DB::table('user_blocks')->where('blocker_user_id', $post->user_id)->where('blocked_user_id', $viewerId)->exists(), 404);
+        abort_if($post->visibility === 'private' && (int) $post->user_id !== $viewerId, 404);
+        if ($post->visibility === 'followers' && (int) $post->user_id !== $viewerId) {
+            abort_unless(DB::table('user_followers')->where('follower_user_id', $viewerId)
+                ->where('followed_user_id', $post->user_id)->exists(), 404);
+        }
+
+        return $this->streamMedia($request, $postId, $mediaId);
+    }
+
+    private function streamMedia(Request $request, int $postId, int $mediaId): StreamedResponse
+    {
         $media = DB::table('post_media')->where('id', $mediaId)->where('post_id', $postId)
             ->where('media_type', 'video')->where('processing_status', 'processed')->first();
         abort_unless($media !== null, 404);
@@ -356,7 +381,10 @@ class ShortVideoController extends Controller
                 'duration_ms' => $media->duration_ms === null ? null : (int) $media->duration_ms,
                 'width_px' => $media->width_px === null ? null : (int) $media->width_px,
                 'height_px' => $media->height_px === null ? null : (int) $media->height_px,
-                'playback_url' => route('api.v1.videos.media', ['postId' => $post->id, 'mediaId' => $media->id]),
+                'playback_url' => URL::temporarySignedRoute(
+                    'api.v1.videos.playback', now()->addMinutes(30),
+                    ['postId' => $post->id, 'mediaId' => $media->id, 'viewer_id' => $userId], false,
+                ),
             ])->all(),
             'like_count' => (int) DB::table('post_likes')->where('post_id', $post->id)->count(),
             'liked_by_me' => DB::table('post_likes')->where('post_id', $post->id)->where('user_id', $userId)->exists(),
